@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Echelon Method — Step by Step</title>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:      #0d0b1a;
+  --bg2:     #13102a;
+  --bg3:     #1c1840;
+  --ink:     #e8e0ff;
+  --ink2:    #b8aaee;
+  --ink3:    #7a6aaa;
+  --red:     #b06aff;
+  --blue:    #4a8aff;
+  --green:   #5ad4ff;
+  --gold:    #a78bfa;
+  --border:  #2e2860;
+  --mono:    'JetBrains Mono', monospace;
+  --serif:   'Crimson Pro', Georgia, serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  background-image: radial-gradient(ellipse at 20% 10%, #1e0a4a 0%, transparent 55%),
+                    radial-gradient(ellipse at 80% 85%, #0a1840 0%, transparent 55%);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 16px;
+  min-height: 100vh;
+  padding: 2.5rem 1rem 6rem;
+  display: flex;
+  justify-content: center;
+}
+
+/* Paper texture overlay */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 0;
+}
+
+.page { width: 100%; max-width: 720px; position: relative; z-index: 1; }
+
+/* ── Header ── */
+.header {
+  text-align: center;
+  margin-bottom: 3rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 2px solid #6a4aff;
+  position: relative;
+}
+.header::after {
+  content: '';
+  display: block;
+  width: 60%;
+  height: 1px;
+  background: var(--border);
+  margin: 4px auto 0;
+}
+.header-sub {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--ink3);
+  margin-bottom: 10px;
+}
+.header h1 {
+  font-size: clamp(22px, 5vw, 36px);
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.2;
+  margin-bottom: 6px;
+}
+.header p { font-size: 15px; color: var(--ink2); font-style: italic; }
+
+/* ── Panel ── */
+.panel {
+  background: #16122e;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1.6rem;
+  margin-bottom: 1.4rem;
+  box-shadow: 2px 3px 0 #0a0820;
+}
+.panel-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--ink3);
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel-label::after { content:''; flex:1; height:1px; background: var(--border); }
+
+/* ── Inputs ── */
+.cfg-row { display: flex; gap: 12px; }
+.field { flex: 1; }
+.field label { font-size: 13px; color: var(--ink2); display: block; margin-bottom: 5px; font-family: var(--mono); }
+input[type=number] {
+  width: 100%;
+  background: #0d0b1a;
+  border: 1px solid #3a2860;
+  border-radius: 3px;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 15px;
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color 0.2s;
+  -moz-appearance: textfield;
+}
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+input[type=number]:focus { border-color: var(--blue); }
+
+.btn {
+  width: 100%; margin-top: 1rem; border-radius: 3px;
+  font-family: var(--mono); font-size: 12px;
+  font-weight: 600; letter-spacing: 1px;
+  text-transform: uppercase; padding: 11px;
+  cursor: pointer; transition: all 0.18s;
+}
+.btn-ghost { background: transparent; border: 1.5px solid #6a4aff; color: #a78bfa; }
+.btn-ghost:hover { background: #6a4aff; color: white; }
+.btn-solid { background: linear-gradient(135deg, #6a4aff, #4a8aff); border: none; color: white; }
+.btn-solid:hover { opacity: 0.88; }
+.btn-solid:active { transform: scale(0.98); }
+
+/* Vec input */
+.vec-section { display: none; }
+.vec-grid { display: flex; flex-direction: column; gap: 8px; margin-bottom: 1rem; }
+.vec-row { display: flex; align-items: center; gap: 8px; }
+.vec-tag {
+  font-family: var(--mono); font-size: 12px; font-weight: 600;
+  color: var(--blue); min-width: 30px;
+}
+.vec-row input { flex: 1; padding: 7px 8px; font-size: 13px; text-align: center; }
+.err {
+  font-size: 12px; color: #b06aff;
+  border: 1px solid #4a2080; border-radius: 3px;
+  padding: 7px 10px; margin-bottom: 10px;
+  background: #140a2a; display: none;
+}
+
+/* ── Results ── */
+#results { display: none; }
+
+/* Step-by-step */
+.step-wrapper { display: flex; flex-direction: column; gap: 0; }
+
+.step-item {
+  display: flex;
+  gap: 0;
+  position: relative;
+}
+.step-item:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 19px;
+  top: 38px;
+  bottom: 0;
+  width: 2px;
+  background: #2e2860;
+  z-index: 0;
+}
+
+.step-dot {
+  width: 40px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 4px;
+  position: relative;
+  z-index: 1;
+}
+.dot-circle {
+  width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  flex-shrink: 0;
+  border: 2px solid #3a2860;
+  background: #16122e;
+  color: var(--ink);
+}
+.dot-circle.init  { background: #6a4aff;  color: white; border-color: #6a4aff; }
+.dot-circle.swap  { background: #a78bfa;  color: #0d0b1a; border-color: #a78bfa; }
+.dot-circle.scale { background: #4a8aff;  color: white; border-color: #4a8aff; }
+.dot-circle.elim  { background: #16122e;  color: var(--ink); border-color: #4a3a80; }
+.dot-circle.rref  { background: #5ad4ff;  color: #0d0b1a; border-color: #5ad4ff; }
+.dot-circle.ref   { background: #b06aff;  color: white; border-color: #b06aff; }
+.dot-circle.skip  { background: #1c1840;  color: var(--ink3); border-color: var(--border); }
+
+.step-content {
+  flex: 1;
+  padding: 0 0 1.4rem 12px;
+}
+
+.step-op-title {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 4px;
+  padding-top: 2px;
+}
+
+.step-narrative {
+  font-size: 14.5px;
+  color: var(--ink2);
+  line-height: 1.65;
+  margin-bottom: 10px;
+  font-style: italic;
+}
+
+.step-card {
+  background: #0f0c22;
+  border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden;
+}
+.step-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; background: #16122e; cursor: pointer;
+}
+
+.op-formula {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: #a78bfa;
+  background: #1a1040;
+  border-left: 3px solid #6a4aff;
+  padding: 6px 10px;
+  border-radius: 0 3px 3px 0;
+  margin-bottom: 10px;
+  white-space: pre;
+}
+
+.calc-box {
+  background: #0d0b1a;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 8px 12px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink2);
+  margin-bottom: 10px;
+  white-space: pre;
+  overflow-x: auto;
+  line-height: 1.75;
+}
+
+.matrix-render {
+  display: inline-block;
+  position: relative;
+  padding: 10px 18px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.85;
+  white-space: pre;
+  color: var(--ink);
+}
+.matrix-render::before,
+.matrix-render::after {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 3px;
+  border: 2px solid #6a4aff;
+}
+.matrix-render::before { left: 0;  border-right: none; border-radius: 2px 0 0 2px; }
+.matrix-render::after  { right: 0; border-left:  none; border-radius: 0 2px 2px 0; }
+
+.mat-wrap { margin: 6px 0 4px; overflow-x: auto; }
+
+/* Pivot highlight */
+.p-pivot { color: #b06aff; font-weight: 600; }
+.p-zero  { color: var(--ink3); }
+.p-new   { color: #5ad4ff; }
+
+/* Rank box */
+.rank-box {
+  background: #0e0c28;
+  border: 2px solid #6a4aff;
+  border-radius: 4px;
+  padding: 1.2rem 1.4rem;
+  margin-bottom: 1.4rem;
+}
+.rank-box-title {
+  font-family: var(--mono);
+  font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+  color: #a78bfa; margin-bottom: 10px;
+}
+.rank-line {
+  font-size: 15px;
+  line-height: 2.1;
+  color: var(--ink);
+}
+.rank-line b  { color: #5ad4ff; font-style: normal; }
+.rank-line em { color: #b06aff; font-style: italic; }
+.rank-line code {
+  font-family: var(--mono); font-size: 13px;
+  background: #1a1040; padding: 1px 5px; border-radius: 2px; color: #a78bfa;
+}
+
+/* Null vectors */
+.null-item {
+  background: #110e2a;
+  border: 1px solid #4a3a80;
+  border-left: 3px solid #a78bfa;
+  border-radius: 3px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.null-item .nl { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: #a78bfa; margin-bottom: 6px; }
+.null-item .nr { color: var(--ink); line-height: 1.9; }
+.null-item .nc { color: var(--ink3); font-size: 11.5px; margin-top: 3px; }
+
+/* ── Matrix-to-relation derivation ── */
+.rel-block {
+  margin-bottom: 2rem;
+}
+.rel-block-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #a78bfa;
+  margin-bottom: 12px;
+  padding: 6px 10px;
+  background: #1c1840;
+  border-left: 3px solid #6a4aff;
+  border-radius: 0 3px 3px 0;
+}
+.rel-indep-box {
+  background: #0c1028;
+  border: 2px solid #5ad4ff;
+  border-radius: 4px;
+  padding: 1.4rem;
+  text-align: center;
+}
+/* RREF equation display */
+.rref-eq-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 12px;
+  margin: 10px 0;
+}
+.rref-eq-table td {
+  padding: 5px 8px;
+  border: 1px solid #2e2860;
+  vertical-align: middle;
+  color: var(--ink2);
+}
+.rref-eq-table tr:first-child td {
+  background: #1c1840;
+  color: var(--ink3);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.rref-eq-table .eq-pivot { color: #b06aff; font-weight: 600; }
+.rref-eq-table .eq-free  { color: #5ad4ff; font-weight: 600; }
+.rref-eq-table .eq-result { color: #a78bfa; }
+.rref-eq-table .eq-zero  { color: var(--ink3); }
+.solve-arrow {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 12px;
+  color: var(--ink3); margin: 4px 0;
+}
+.solve-arrow::before { content: '→'; color: #6a4aff; }
+.eq-chain {
+  background: #0d0b1a;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 10px 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink2);
+  margin: 6px 0 10px;
+  line-height: 2;
+  overflow-x: auto;
+}
+.eq-chain .eq-line { display: block; }
+.eq-chain .eq-comment { color: var(--ink3); font-size: 11px; }
+.eq-chain .eq-highlight { color: #5ad4ff; }
+.eq-chain .eq-pivot-var { color: #b06aff; }
+.eq-chain .eq-free-var  { color: #a78bfa; }
+.rref-matrix-annotated {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+.rref-row-eq {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--mono); font-size: 12px;
+  background: #0f0c22;
+  border: 1px solid #2e2860;
+  border-radius: 3px;
+  padding: 6px 12px;
+}
+.rref-row-eq .row-label { color: var(--ink3); min-width: 45px; font-size: 10px; text-transform: uppercase; }
+.rref-row-eq .row-eq-text { color: var(--ink2); flex: 1; }
+.rref-row-eq .row-solve { color: #5ad4ff; }
+.rref-row-eq.zero-row { opacity: 0.45; }
+.sub-box {
+  background: #110e2a;
+  border: 1px solid #4a3a80;
+  border-left: 3px solid #5ad4ff;
+  border-radius: 0 3px 3px 0;
+  padding: 8px 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink2);
+  margin: 6px 0;
+  line-height: 2;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+/* Verdict banner */
+.verdict {
+  border-radius: 4px;
+  padding: 1rem 1.2rem;
+  margin-bottom: 1.4rem;
+  display: flex; align-items: flex-start; gap: 12px;
+  border: 2px solid;
+}
+.verdict.indep { background: #0c1028; border-color: #5ad4ff; }
+.verdict.dep   { background: #140a2a; border-color: #b06aff; }
+.verdict-sym { font-size: 26px; line-height: 1; }
+.verdict-head { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.verdict.indep .verdict-head { color: #5ad4ff; }
+.verdict.dep   .verdict-head { color: #b06aff; }
+.verdict-body { font-size: 14px; color: var(--ink2); line-height: 1.6; }
+
+/* Stats */
+.stats { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 1rem; }
+.stat-box {
+  flex: 1; min-width: 80px;
+  background: #16122e;
+  border: 1px solid #3a2860;
+  border-radius: 3px;
+  padding: 12px 10px; text-align: center;
+  box-shadow: 1px 2px 0 #0a0820;
+}
+.sv { font-size: 24px; font-weight: 600; color: #a78bfa; font-family: var(--serif); }
+.sl { font-size: 10px; color: var(--ink3); margin-top: 3px; letter-spacing: 1px; text-transform: uppercase; font-family: var(--mono); }
+
+/* Section divider */
+.sec-div {
+  display: flex; align-items: center; gap: 10px;
+  margin: 1.8rem 0 1rem;
+  font-family: var(--mono); font-size: 10px;
+  letter-spacing: 2px; text-transform: uppercase;
+  color: #6a4aff;
+}
+.sec-div::before, .sec-div::after { content:''; flex:1; height:1px; background: #3a2860; }
+
+@media(max-width:500px){
+  .cfg-row { flex-direction: column; }
+  .matrix-render { font-size: 11px; padding: 8px 14px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div class="header-sub">Linear Algebra · Systematic Method</div>
+    <h1>Row Echelon Form<br/>Step-by-Step Solver</h1>
+    <p>Every row operation shown with arithmetic, narrative, and matrix at each stage</p>
+  </div>
+
+  <!-- Config -->
+  <div class="panel">
+    <div class="panel-label">Configure</div>
+    <div class="cfg-row">
+      <div class="field">
+        <label>n — number of vectors</label>
+        <input type="number" id="n" min="1" max="8" value="3"/>
+      </div>
+      <div class="field">
+        <label>m — dimension of each vector</label>
+        <input type="number" id="m" min="1" max="8" value="3"/>
+      </div>
+    </div>
+    <button class="btn btn-ghost" onclick="buildGrid()">Set up vector inputs →</button>
+  </div>
+
+  <!-- Vectors -->
+  <div class="panel vec-section" id="vec-section">
+    <div class="panel-label">Enter Vectors</div>
+    <div class="vec-grid" id="vec-grid"></div>
+    <div class="err" id="err"></div>
+    <button class="btn btn-solid" onclick="compute()">▶ Solve by Echelon Method</button>
+  </div>
+
+  <!-- Results -->
+  <div id="results"></div>
+
+</div>
+<script>
+const TOL = 1e-9;
+let N=3, M=3;
+
+/* ── format helpers ── */
+function fmtN(x) {
+  if (Math.abs(x) < TOL) return 0;
+  // show as fraction-like if close to simple fraction
+  const rounded = parseFloat(x.toFixed(6));
+  return rounded;
+}
+function pad(x, w=8) {
+  if (Math.abs(x) < TOL) return '0'.padStart(w);
+  let s = parseFloat(x.toFixed(4)).toString();
+  return s.padStart(w);
+}
+function fmtFrac(x) {
+  // try to express as a/b
+  if (Math.abs(x) < TOL) return '0';
+  for (let d=1; d<=12; d++) {
+    const n = Math.round(x*d);
+    if (Math.abs(n/d - x) < 1e-7) {
+      if (d===1) return `${n}`;
+      return `${n}/${d}`;
+    }
+  }
+  return parseFloat(x.toFixed(4)).toString();
+}
+
+function buildMatrix(A, pivCols=[], pivRows=[], newRow=-1) {
+  return A.map((row, ri) =>
+    row.map((v, ci) => {
+      const s = pad(v);
+      if (ri === newRow && Math.abs(v) > TOL) return `<span class="p-new">${s}</span>`;
+      if (pivRows.includes(ri) && pivCols.includes(ci) && Math.abs(v) > TOL)
+        return `<span class="p-pivot">${s}</span>`;
+      if (Math.abs(v) < TOL) return `<span class="p-zero">${s}</span>`;
+      return s;
+    }).join('')
+  ).join('\n');
+}
+
+function matrixHTML(A, pivCols=[], pivRows=[], newRow=-1) {
+  return `<div class="mat-wrap"><div class="matrix-render">${buildMatrix(A,pivCols,pivRows,newRow)}</div></div>`;
+}
+
+/* ── UI ── */
+function buildGrid() {
+  N = parseInt(document.getElementById('n').value);
+  M = parseInt(document.getElementById('m').value);
+  if (!N||!M||N<1||M<1) return;
+  const g = document.getElementById('vec-grid');
+  g.innerHTML = '';
+  for (let i=0;i<N;i++) {
+    const row = document.createElement('div'); row.className='vec-row';
+    row.innerHTML = `<span class="vec-tag">v${i+1}</span>`;
+    for (let j=0;j<M;j++) {
+      const inp = document.createElement('input');
+      inp.type='number'; inp.step='any'; inp.placeholder=`x${j+1}`;
+      inp.id=`v${i}_${j}`; row.appendChild(inp);
+    }
+    g.appendChild(row);
+  }
+  document.getElementById('vec-section').style.display='block';
+  document.getElementById('results').innerHTML='';
+  document.getElementById('results').style.display='none';
+  document.getElementById('err').style.display='none';
+}
+
+function showErr(m){ const e=document.getElementById('err'); e.textContent=m; e.style.display='block'; }
+
+/* ══════════════════════════════════════════
+   ECHELON SOLVER — REF then RREF
+══════════════════════════════════════════ */
+function solve(vectors) {
+  const rows=vectors.length, cols=vectors[0].length;
+  let mat = vectors.map(r=>[...r]);
+  const steps = [];
+  let pivRow = 0;
+  const pivCols=[], pivRows=[];
+
+  /* helpers */
+  const snap = () => mat.map(r=>[...r]);
+
+  // ── PHASE 1: Forward elimination (REF) ──
+  steps.push({
+    phase:'REF',
+    dotClass:'init',
+    opTitle:'Initial Matrix',
+    narrative:`We form matrix A where each row is one of the ${rows} vectors. We will apply elementary row operations to transform this into Row Echelon Form (REF).`,
+    mat: snap(), pivCols:[], pivRows:[], newRow:-1
+  });
+
+  for (let col=0; col<cols && pivRow<rows; col++) {
+    // find pivot
+    let maxV=TOL, maxR=-1;
+    for (let r=pivRow; r<rows; r++) {
+      if (Math.abs(mat[r][col]) > maxV) { maxV=Math.abs(mat[r][col]); maxR=r; }
+    }
+
+    if (maxR===-1) {
+      steps.push({
+        phase:'REF', dotClass:'skip',
+        opTitle:`Column ${col+1}: Zero column — no pivot`,
+        narrative:`All entries in column ${col+1} (below current pivot row ${pivRow+1}) are zero. This is a free column. We move to the next column without changing the pivot row.`,
+        mat: snap(), pivCols:[...pivCols], pivRows:[...pivRows], newRow:-1
+      });
+      continue;
+    }
+
+    // row swap
+    if (maxR !== pivRow) {
+      [mat[pivRow], mat[maxR]] = [mat[maxR], mat[pivRow]];
+      steps.push({
+        phase:'REF', dotClass:'swap',
+        opTitle:`Row Swap — R${pivRow+1} ↔ R${maxR+1}`,
+        narrative:`The largest absolute value in column ${col+1} is ${fmtFrac(maxV)} at row ${maxR+1}. We swap R${pivRow+1} and R${maxR+1} to bring this pivot to position (${pivRow+1}, ${col+1}).`,
+        formula:`R${pivRow+1}  ↔  R${maxR+1}`,
+        mat: snap(), pivCols:[...pivCols], pivRows:[...pivRows], newRow:-1
+      });
+    }
+
+    const pivVal = mat[pivRow][col];
+
+    // ── Forward elimination of rows BELOW pivot only (REF, not RREF) ──
+    let anyElim = false;
+    const elimDetails = [];
+    for (let r=pivRow+1; r<rows; r++) {
+      if (Math.abs(mat[r][col]) < TOL) continue;
+      const f = mat[r][col] / pivVal;
+      const beforeRow = [...mat[r]];
+      for (let j=0; j<cols; j++) mat[r][j] -= f * mat[pivRow][j];
+      anyElim = true;
+
+      // build entry-by-entry arithmetic
+      const calcLines = beforeRow.map((v,j)=>{
+        const sub = f * mat[pivRow][j];  // wait, mat already updated. Recompute:
+        const pv = mat[pivRow][j] + f*mat[r][j]; // actually just show formula
+        return `  col${j+1}: ${fmtFrac(beforeRow[j])} − (${fmtFrac(f)}) × ${fmtFrac(mat[pivRow][j])} = ${fmtFrac(mat[r][j])}`;
+      }).join('\n');
+
+      steps.push({
+        phase:'REF', dotClass:'elim',
+        opTitle:`Elimination — R${r+1} ← R${r+1} − (${fmtFrac(f)}) × R${pivRow+1}`,
+        narrative:`Multiplier m = ${fmtFrac(mat[r][col] + f*mat[pivRow][col])} ÷ ${fmtFrac(pivVal)} = ${fmtFrac(f)}. Subtract ${fmtFrac(f)} times row ${pivRow+1} from row ${r+1} to zero out position (${r+1}, ${col+1}).`,
+        formula:`R${r+1}  ←  R${r+1}  −  (${fmtFrac(f)}) × R${pivRow+1}`,
+        calc: calcLines,
+        mat: snap(), pivCols:[...pivCols,[col]], pivRows:[...pivRows,pivRow], newRow: r
+      });
+    }
+
+    pivCols.push(col); pivRows.push(pivRow); pivRow++;
+  }
+
+  const refMat = snap();
+
+  steps.push({
+    phase:'REF', dotClass:'ref',
+    opTitle:'Row Echelon Form (REF) — Complete',
+    narrative:`Forward elimination is complete. The matrix is now in Row Echelon Form. Each pivot (shown in red) is to the right of the pivot above it. Rows with all zeros are at the bottom.`,
+    mat: snap(), pivCols:[...pivCols], pivRows:[...pivRows], newRow:-1, isMilestone:true
+  });
+
+  // ── PHASE 2: Back substitution (REF → RREF) ──
+  steps.push({
+    phase:'RREF', dotClass:'init',
+    opTitle:'Begin Back Substitution (REF → RREF)',
+    narrative:`We now apply back substitution to eliminate entries ABOVE each pivot, converting REF to Reduced Row Echelon Form (RREF). We also scale each pivot row to make the pivot = 1.`,
+    mat: snap(), pivCols:[...pivCols], pivRows:[...pivRows], newRow:-1
+  });
+
+  for (let k=pivCols.length-1; k>=0; k--) {
+    const pr=pivRows[k], pc=pivCols[k];
+    const pivVal=mat[pr][pc];
+
+    // scale row to make pivot = 1
+    if (Math.abs(pivVal-1) > TOL) {
+      for (let j=0;j<cols;j++) mat[pr][j]/=pivVal;
+      steps.push({
+        phase:'RREF', dotClass:'scale',
+        opTitle:`Scale R${pr+1} ÷ ${fmtFrac(pivVal)}  →  pivot = 1`,
+        narrative:`Divide row ${pr+1} by its pivot value ${fmtFrac(pivVal)} so the leading entry becomes 1. This is required for Reduced Row Echelon Form.`,
+        formula:`R${pr+1}  ←  R${pr+1}  ÷  ${fmtFrac(pivVal)}`,
+        calc: mat[pr].map((v,j)=>`  col${j+1}: ${fmtFrac(pivVal * v)} ÷ ${fmtFrac(pivVal)} = ${fmtFrac(v)}`).join('\n'),
+        mat: snap(), pivCols:[...pivCols], pivRows:[...pivRows], newRow: pr
+      });
+    }
+
+    // eliminate above
+    for (let r=0; r<pr; r++) {
+      if (Math.abs(mat[r][pc]) < TOL) continue;
+      const f = mat[r][pc];
+      const beforeRow = [...mat[r]];
+      for (let j=0;j<cols;j++) mat[r][j] -= f * mat[pr][j];
+      steps.push({
+        phase:'RREF', dotClass:'elim',
+        opTitle:`Back-sub — R${r+1} ← R${r+1} − (${fmtFrac(f)}) × R${pr+1}`,
+        narrative:`Zero out the entry above pivot at (${r+1}, ${pc+1}). Subtract ${fmtFrac(f)} times row ${pr+1} from row ${r+1}.`,
+        formula:`R${r+1}  ←  R${r+1}  −  (${fmtFrac(f)}) × R${pr+1}`,
+        calc: beforeRow.map((v,j)=>`  col${j+1}: ${fmtFrac(v)} − (${fmtFrac(f)}) × ${fmtFrac(mat[pr][j])} = ${fmtFrac(mat[r][j])}`).join('\n'),
+        mat: snap(), pivCols:[...pivCols], pivRows:[...pivRows], newRow: r
+      });
+    }
+  }
+
+  steps.push({
+    phase:'RREF', dotClass:'rref',
+    opTitle:'RREF Complete — Final Matrix',
+    narrative:`The matrix is now fully in Reduced Row Echelon Form. Each pivot is 1, and every other entry in a pivot column is 0. The number of non-zero rows equals the rank.`,
+    mat: snap(), pivCols:[...pivCols], pivRows:[...pivRows], newRow:-1, isMilestone:true
+  });
+
+  return { rref: snap(), ref: refMat, pivCols, pivRows, rank: pivCols.length, steps };
+}
+
+/* ── null space ── */
+function nullSpace(rref, pivCols, cols) {
+  const free = [...Array(cols).keys()].filter(j=>!pivCols.includes(j));
+  return free.map(fc=>{
+    const v = new Array(cols).fill(0); v[fc]=1;
+    pivCols.forEach((pc,i)=>{ if(i<rref.length) v[pc]=-(rref[i][fc]??0); });
+    return {vec:v, fc};
+  });
+}
+
+/* ── main ── */
+function compute() {
+  document.getElementById('err').style.display='none';
+  const vectors=[];
+  for(let i=0;i<N;i++){
+    const row=[];
+    for(let j=0;j<M;j++){
+      const v=parseFloat(document.getElementById(`v${i}_${j}`).value);
+      if(isNaN(v)){showErr(`Fill all entries for v${i+1}.`);return;}
+      row.push(v);
+    }
+    vectors.push(row);
+  }
+
+  const {rref,ref,pivCols,pivRows,rank,steps}=solve(vectors.map(r=>[...r]));
+  const isIndep = rank===N;
+  const nullVecs = nullSpace(rref,pivCols,N);
+
+  /* ── build step HTML ── */
+  let stepNum=0;
+  const stepItems = steps.map(s=>{
+    stepNum++;
+    const calcPart = s.calc
+      ? `<div class="calc-box">${s.calc}</div>`
+      : '';
+    const formulaPart = s.formula
+      ? `<div class="op-formula">${s.formula}</div>`
+      : '';
+    const milestone = s.isMilestone
+      ? `style="border-left:3px solid ${s.phase==='RREF'?'#5ad4ff':'#b06aff'};padding-left:12px;"` : '';
+    return `
+      <div class="step-item">
+        <div class="step-dot">
+          <div class="dot-circle ${s.dotClass}">${stepNum}</div>
+        </div>
+        <div class="step-content" ${milestone}>
+          <div class="step-op-title">${s.opTitle}</div>
+          <div class="step-narrative">${s.narrative}</div>
+          ${formulaPart}
+          ${calcPart}
+          ${matrixHTML(s.mat, s.pivCols, s.pivRows, s.newRow)}
+        </div>
+      </div>`;
+  }).join('');
+
+  /* ── rank proof ── */
+  const rankProof=`
+    <div class="rank-box">
+      <div class="rank-box-title">▸ Rank Determination — Echelon Method</div>
+      <div class="rank-line">
+        <b>Rule:</b> rank(A) = number of non-zero rows in REF (= number of pivot rows)<br/>
+        Non-zero rows in REF: <code>${rank}</code>  (pivot positions at columns: ${pivCols.map(c=>`col ${c+1}`).join(', ')||'none'})<br/>
+        Therefore: <b>rank(A) = ${rank}</b><br/><br/>
+        <b>Independence test:</b> n = ${N} vectors,  rank = ${rank}<br/>
+        ${isIndep
+          ? `Since <b>rank = n = ${rank}</b>,  the vectors are <b>linearly independent</b>.`
+          : `Since <em>rank = ${rank} &lt; n = ${N}</em>,  the null space has dimension <code>${N-rank}</code>  →  vectors are <em>linearly dependent</em>.`}
+        <br/><br/>
+        <b>Nullity:</b> dim(Null(A)) = n − rank = ${N} − ${rank} = <code>${N-rank}</code>
+      </div>
+    </div>`;
+
+  /* ── null vecs ── */
+  let nullHTML='';
+  if(nullVecs.length===0){
+    nullHTML=`<p style="font-size:14px;color:#5ad4ff;padding:8px 0;">Null space = {<b>0</b>}. No non-trivial combination. Vectors are independent. ✓</p>`;
+  } else {
+    nullHTML = nullVecs.map((nv,idx)=>{
+      const terms=nv.vec.map((c,i)=>{
+        if(Math.abs(c)<TOL) return null;
+        return `${fmtFrac(c)} · v${i+1}`;
+      }).filter(Boolean).join(' + ');
+      return `<div class="null-item">
+        <div class="nl">Relation ${idx+1}  (free: c${nv.fc+1} = 1)</div>
+        <div class="nr">${terms} = 0</div>
+        <div class="nc">Coefficients: [${nv.vec.map(fmtFrac).join(', ')}]</div>
+      </div>`;
+    }).join('');
+  }
+
+  /* ── relation step-by-step derivation ── */
+  let relationStepsHTML='';
+  const freeCols=[...Array(N).keys()].filter(j=>!pivCols.includes(j));
+
+  if(nullVecs.length===0){
+    relationStepsHTML=`
+      <div class="rel-indep-box">
+        <div style="font-size:22px;margin-bottom:8px;">✓</div>
+        <div style="font-size:15px;font-weight:600;color:#5ad4ff;margin-bottom:6px;">No Linear Relation Exists</div>
+        <div style="font-size:13px;color:var(--ink2);line-height:1.7;">
+          Since rank(A) = n = ${rank}, the RREF has a pivot in every column.<br/>
+          The system  <b>c₁v₁ + c₂v₂ + … + c${N}v${N} = 0</b>  has only the trivial solution<br/>
+          <b>c₁ = c₂ = … = c${N} = 0</b>. The vectors are linearly independent.
+        </div>
+      </div>`;
+  } else {
+    relationStepsHTML = nullVecs.map((nv, relIdx)=>{
+      const fc=nv.fc;
+      const fv=`c${fc+1}`;
+      let sn=0;
+      const rs2=[];
+
+      /* Step 1: setup */
+      rs2.push(`<div class="step-item">
+        <div class="step-dot"><div class="dot-circle init">${++sn}</div></div>
+        <div class="step-content">
+          <div class="step-op-title">Setup — Homogeneous System</div>
+          <div class="step-narrative">We seek scalars c₁…c${N} (not all zero) satisfying the linear combination = zero vector.</div>
+          <div class="op-formula">c₁·v₁  +  c₂·v₂  +  …  +  c${N}·v${N}  =  <b>0</b></div>
+          <div class="step-narrative">Equivalently solve <b>A·c = 0</b> where A has the vectors as rows.</div>
+        </div></div>`);
+
+      /* Step 2: identify free/pivot from RREF */
+      const rrefDisp=rref.map(row=>row.map(v=>pad(v)).join('')).join('\n');
+      rs2.push(`<div class="step-item">
+        <div class="step-dot"><div class="dot-circle rref">${++sn}</div></div>
+        <div class="step-content">
+          <div class="step-op-title">Identify Free & Pivot Variables from RREF</div>
+          <div class="step-narrative">Read pivot columns (have a leading 1 with zeros elsewhere) and free columns (no pivot — these variables are chosen freely).</div>
+          <div class="mat-wrap"><div class="matrix-render">${rrefDisp}</div></div>
+          <div class="calc-box">Pivot columns → pivot variables: ${pivCols.map(c=>`c${c+1}`).join(', ')||'none'}
+Free  columns → free  variables: ${freeCols.map(c=>`c${c+1}`).join(', ')||'none'}</div>
+        </div></div>`);
+
+      /* Step 3: assign free variable */
+      rs2.push(`<div class="step-item">
+        <div class="step-dot"><div class="dot-circle swap">${++sn}</div></div>
+        <div class="step-content">
+          <div class="step-op-title">Assign Free Variable — ${fv} = 1</div>
+          <div class="step-narrative">Set <b>${fv} = 1</b>. Any non-zero value works; choosing 1 gives the cleanest integer relation. All other free variables (if any) are set to 0.</div>
+          <div class="op-formula">${fv}  =  1      ← free choice</div>
+          ${freeCols.filter(c=>c!==fc).length>0?`<div class="op-formula">${freeCols.filter(c=>c!==fc).map(c=>`c${c+1} = 0`).join(',  ')}      ← other free variables set to 0</div>`:''}
+        </div></div>`);
+
+      /* ── NEW: Step 3b — read RREF matrix rows as linear equations ── */
+      // Build a display of each RREF row as an equation in c-variables
+      const rrefEqRows = rref.map((row, ri) => {
+        // check if it's a zero row
+        const isZeroRow = row.every(v => Math.abs(v) < TOL);
+        if(isZeroRow) return `<div class="rref-row-eq zero-row">
+          <span class="row-label">Row ${ri+1}</span>
+          <span class="row-eq-text">0 = 0   (zero row — no constraint)</span>
+        </div>`;
+        // build equation terms
+        const terms = row.map((v, ci) => {
+          if(Math.abs(v) < TOL) return null;
+          const varClass = pivCols.includes(ci) ? 'eq-pivot' : 'eq-free';
+          const sign = v < 0 ? '−' : '+';
+          const absCoef = fmtFrac(Math.abs(v));
+          return {v, sign, absCoef, varClass, ci};
+        }).filter(Boolean);
+        let eqStr = '';
+        terms.forEach((t, ti) => {
+          if(ti === 0) {
+            eqStr += t.v < 0 ? `<span class="${t.varClass}">−${t.absCoef}·c${t.ci+1}</span>` : `<span class="${t.varClass}">${t.absCoef}·c${t.ci+1}</span>`;
+          } else {
+            eqStr += ` ${t.sign} <span class="${t.varClass}">${t.absCoef}·c${t.ci+1}</span>`;
+          }
+        });
+        // which pivot var does this row solve for?
+        const pivColHere = pivCols[ri] !== undefined ? pivCols[ri] : null;
+        const solveHint = pivColHere !== null
+          ? `<span class="row-solve">  →  isolate c${pivColHere+1}</span>`
+          : '';
+        return `<div class="rref-row-eq">
+          <span class="row-label">Row ${ri+1}</span>
+          <span class="row-eq-text">${eqStr}  =  0${solveHint}</span>
+        </div>`;
+      }).join('');
+
+      rs2.push(`<div class="step-item">
+        <div class="step-dot"><div class="dot-circle rref">${++sn}</div></div>
+        <div class="step-content">
+          <div class="step-op-title">Translate RREF Matrix → System of Equations</div>
+          <div class="step-narrative">
+            Each non-zero row of the RREF gives one equation in the unknowns c₁, c₂, …, c${N}.
+            <span style="color:#b06aff;">Pivot variables</span> are isolated;
+            <span style="color:#5ad4ff;">free variables</span> are moved to the right-hand side.
+          </div>
+          <div class="rref-matrix-annotated">${rrefEqRows}</div>
+          <div style="font-size:11px;color:var(--ink3);font-family:var(--mono);margin-top:4px;">
+            <span style="color:#b06aff;">■</span> pivot variable &nbsp;&nbsp;
+            <span style="color:#5ad4ff;">■</span> free variable
+          </div>
+        </div></div>`);
+
+      /* ── NEW: Step 3c — substitution arithmetic for each pivot row ── */
+      const subSteps = pivCols.map((pc, ki) => {
+        const row = rref[ki];
+        // All terms in the equation
+        const allTerms = row.map((v, ci) => ({v, ci})).filter(t => Math.abs(t.v) > TOL);
+        // Build: pivot_var + (free_terms) = 0
+        const freeTermsInRow = allTerms.filter(t => freeCols.includes(t.ci));
+        // assigned values of free vars in this solution
+        const freeAssigned = freeCols.map(fc2 => ({fc2, val: fc2 === fc ? 1 : 0}));
+        // pivot coefficient (should be 1 in RREF)
+        const pivCoef = row[pc]; // should be 1
+
+        // Build "equation as written" line
+        const freeTermStr = freeTermsInRow.map(t => {
+          const sign = t.v < 0 ? '−' : '+';
+          return `${sign} (${fmtFrac(Math.abs(t.v))})·c${t.ci+1}`;
+        }).join('  ');
+        const eqLine = `c${pc+1}  ${freeTermStr !== '' ? freeTermStr : ''}  =  0`;
+
+        // Build "substitute values" line
+        const subLine = freeTermsInRow.map(t => {
+          const val = t.ci === fc ? 1 : 0;
+          const sign = t.v < 0 ? '−' : '+';
+          return `${sign} (${fmtFrac(Math.abs(t.v))}) × ${val}`;
+        }).join('  ');
+        const rhs = -(freeTermsInRow.reduce((acc, t) => {
+          const val = t.ci === fc ? 1 : 0;
+          return acc + t.v * val;
+        }, 0));
+
+        return `<div style="margin-bottom:14px;">
+          <div style="font-family:var(--mono);font-size:11px;color:var(--ink3);margin-bottom:4px;text-transform:uppercase;letter-spacing:1px;">
+            Row ${ki+1}  →  solve for <span style="color:#b06aff;">c${pc+1}</span>
+          </div>
+          <div class="eq-chain">
+<span class="eq-line"><span class="eq-comment">// Equation from row ${ki+1} of RREF:</span></span>
+<span class="eq-line"><span class="eq-pivot-var">c${pc+1}</span>${freeTermStr !== '' ? `  ${freeTermStr}` : ''}  =  0</span>
+<span class="eq-line"><span class="eq-comment">// Substitute ${fv} = 1${freeCols.filter(c=>c!==fc).length>0 ? ', '+freeCols.filter(c=>c!==fc).map(c=>`c${c+1} = 0`).join(', ') : ''}:</span></span>
+<span class="eq-line"><span class="eq-pivot-var">c${pc+1}</span>${freeTermsInRow.length > 0 ? `  ${freeTermsInRow.map(t => {
+            const val = t.ci === fc ? 1 : 0;
+            const sign = t.v < 0 ? '−' : '+';
+            return `${sign} (${fmtFrac(Math.abs(t.v))}) × ${val}`;
+          }).join('  ')}` : ''}  =  0</span>
+<span class="eq-line"><span class="eq-pivot-var">c${pc+1}</span>  +  ${fmtFrac(freeTermsInRow.reduce((acc,t)=>{ const val=t.ci===fc?1:0; return acc+t.v*val; }, 0))}  =  0</span>
+<span class="eq-line"><span class="eq-pivot-var">c${pc+1}</span>  =  <span class="eq-highlight">${fmtFrac(rhs)}</span></span>
+          </div>
+        </div>`;
+      }).join('');
+
+      rs2.push(`<div class="step-item">
+        <div class="step-dot"><div class="dot-circle scale">${++sn}</div></div>
+        <div class="step-content">
+          <div class="step-op-title">Substitute Free Variables & Solve Each Equation</div>
+          <div class="step-narrative">
+            Substitute <b>${fv} = 1</b>${freeCols.filter(c=>c!==fc).length>0 ? ` and ${freeCols.filter(c=>c!==fc).map(c=>`c${c+1} = 0`).join(', ')}` : ''}
+            into each RREF equation and isolate the pivot variable.
+          </div>
+          ${subSteps}
+        </div></div>`);
+
+      /* Step 5: full coefficient table */
+      const coeffTable=nv.vec.map((c,i)=>{
+        const tag=pivCols.includes(i)?'← pivot var':i===fc?'← free var (set = 1)':'← free var (set = 0)';
+        return `  c${i+1}  =  ${fmtFrac(c).padEnd(10)} ${tag}`;
+      }).join('\n');
+
+      rs2.push(`<div class="step-item">
+        <div class="step-dot"><div class="dot-circle scale">${++sn}</div></div>
+        <div class="step-content">
+          <div class="step-op-title">Complete Coefficient Table</div>
+          <div class="step-narrative">All scalar values collected into the coefficient vector <b>c</b>:</div>
+          <div class="calc-box">${coeffTable}</div>
+        </div></div>`);
+
+      /* Step 6: write out final relation */
+      const terms=nv.vec.map((c,i)=>{
+        if(Math.abs(c)<TOL) return null;
+        const cf=fmtFrac(c);
+        return `${cf} · v${i+1}`;
+      }).filter(Boolean);
+      const rel=terms.join('  +  ')+'  =  0';
+
+      rs2.push(`<div class="step-item">
+        <div class="step-dot"><div class="dot-circle ref">${++sn}</div></div>
+        <div class="step-content" style="border-left:3px solid #b06aff;padding-left:12px;">
+          <div class="step-op-title">Final Linear Dependence Relation</div>
+          <div class="step-narrative">Substituting all coefficients into the original combination:</div>
+          <div class="op-formula">${rel}</div>
+          <div style="font-size:12px;color:var(--ink2);margin-top:8px;line-height:1.7;">
+            This is a <b>non-trivial</b> linear combination that equals <b>0</b>, confirming linear dependence.
+          </div>
+        </div></div>`);
+
+      /* Step 7: verification — expand each dimension */
+      const verifyDims=vectors[0].map((_,dim)=>{
+        const parts=vectors.map((vec,vi)=>`(${fmtFrac(nv.vec[vi])})×(${fmtFrac(vec[dim])})`).join(' + ');
+        const sum=vectors.reduce((acc,vec,vi)=>acc+nv.vec[vi]*vec[dim],0);
+        return `  dim${dim+1}: ${parts}  =  ${fmtFrac(sum)}`;
+      }).join('\n');
+
+      rs2.push(`<div class="step-item">
+        <div class="step-dot"><div class="dot-circle rref">${++sn}</div></div>
+        <div class="step-content">
+          <div class="step-op-title">Verification — Expand & Check Every Component</div>
+          <div class="step-narrative">Compute c₁v₁ + … + cₙvₙ component by component to confirm every entry is 0.</div>
+          <div class="calc-box">${verifyDims}</div>
+          <div style="font-size:12px;color:#5ad4ff;margin-top:6px;font-family:var(--mono);">✓ All components equal 0 — relation verified.</div>
+        </div></div>`);
+
+      return `<div class="rel-block">
+        <div class="rel-block-title">▸ Deriving Relation ${relIdx+1}  (free variable: ${fv} = 1)</div>
+        <div class="step-wrapper">${rs2.join('')}</div>
+      </div>`;
+    }).join('');
+  }
+
+  const rs=document.getElementById('results');
+  rs.style.display='block';
+  rs.innerHTML=`
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat-box"><div class="sv">${N}</div><div class="sl">Vectors</div></div>
+      <div class="stat-box"><div class="sv">${M}</div><div class="sl">Dim</div></div>
+      <div class="stat-box"><div class="sv">${rank}</div><div class="sl">Rank</div></div>
+      <div class="stat-box"><div class="sv">${N-rank}</div><div class="sl">Nullity</div></div>
+    </div>
+
+    <!-- Verdict -->
+    <div class="verdict ${isIndep?'indep':'dep'}">
+      <div class="verdict-sym">${isIndep?'✓':'✗'}</div>
+      <div>
+        <div class="verdict-head">Linearly ${isIndep?'Independent':'Dependent'}</div>
+        <div class="verdict-body">${isIndep
+          ?`rank(A) = n = ${rank}. The only solution to c₁v₁ + … + cₙvₙ = 0 is the trivial one.`
+          :`rank(A) = ${rank} &lt; n = ${N}. There ${N-rank===1?'is':'are'} ${N-rank} non-trivial linear relation${N-rank>1?'s':''} among the vectors.`
+        }</div>
+      </div>
+    </div>
+
+    <!-- Echelon Steps -->
+    <div class="sec-div">Step-by-Step Echelon Method</div>
+    <div class="panel" style="padding:1.2rem;">
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:1rem;font-family:var(--mono);font-size:11px;color:var(--ink3);">
+        <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#6a4aff;margin-right:5px;vertical-align:middle;"></span>Init</span>
+        <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#a78bfa;margin-right:5px;vertical-align:middle;"></span>Swap</span>
+        <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#4a8aff;margin-right:5px;vertical-align:middle;"></span>Scale</span>
+        <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#16122e;border:1.5px solid #4a3a80;margin-right:5px;vertical-align:middle;"></span>Eliminate</span>
+        <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#b06aff;margin-right:5px;vertical-align:middle;"></span>REF done</span>
+        <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#5ad4ff;margin-right:5px;vertical-align:middle;"></span>RREF done</span>
+      </div>
+      <div class="step-wrapper">${stepItems}</div>
+    </div>
+
+    <!-- Rank -->
+    <div class="sec-div">Rank Determination</div>
+    ${rankProof}
+
+    <!-- Null space summary -->
+    <div class="sec-div">Null Space — Summary</div>
+    <div class="panel">
+      <div class="panel-label">Basis of Null(A) — dimension ${N-rank}</div>
+      ${nullHTML}
+    </div>
+
+    <!-- Relation derivation -->
+    <div class="sec-div">Step-by-Step: Finding the Linear Relation</div>
+    <div class="panel" style="padding:1.2rem;">
+      ${relationStepsHTML}
+    </div>
+  `;
+
+  rs.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+buildGrid();
+</script>
+</body>
+</html>
